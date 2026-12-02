@@ -22,6 +22,7 @@ let package = Package(
 		.package(url: "https://github.com/apple/swift-atomics.git", from: "1.2.0"),
 		.package(url: "https://github.com/dankinsoid/swift-analytics.git", from: "1.2.0"),
 		.package(url: "https://github.com/apple/swift-distributed-tracing.git", from: "1.0.0"),
+		.package(path: "../swift-telemetry-outbox"),
 	],
 	targets: [
 		.target(
@@ -60,11 +61,18 @@ let package = Package(
 				.target(name: "InfluxDBMetrics"),
 			]
 		),
+		.testTarget(
+			name: "SwiftInfluxDBCoreTests",
+			dependencies: [
+				.target(name: "SwiftInfluxDBCore"),
+			]
+		),
 		.target(
 			name: "SwiftInfluxDBCore",
 			dependencies: [
 				.product(name: "InfluxDBSwift", package: "influxdb-client-swift"),
 				.product(name: "Logging", package: "swift-log"),
+				.product(name: "TelemetryOutbox", package: "swift-telemetry-outbox"),
 			]
 		),
 	]

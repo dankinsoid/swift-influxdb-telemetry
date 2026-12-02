@@ -4,6 +4,7 @@ import Foundation
 @_exported import FoundationNetworking
 #endif
 import Logging
+@_exported import TelemetryOutbox
 
 public struct BucketWriterOptions: @unchecked Sendable {
 
@@ -13,6 +14,10 @@ public struct BucketWriterOptions: @unchecked Sendable {
 	public var batchSize: Int
 	public var throttleInterval: UInt16
 	public var errorPolicy: ErrorPolicy
+	/// When set, batches are delivered from disk and `errorPolicy` is ignored.
+	public var outbox: DurableOutbox?
+	/// Timestamp precision of outbox batches; `client` writes use the client's own.
+	public var precision: InfluxDBClient.TimestampPrecision = InfluxDBClient.defaultTimestampPrecision
 
 	/// Create a new `BucketWriterOptions`.
 	/// - Parameters:
@@ -92,6 +97,7 @@ public struct BucketWriterOptions: @unchecked Sendable {
 			bucket: bucket,
 			errorPolicy: errorPolicy
 		)
+		self.precision = precision
 	}
 
 	/// Create a new `BucketWriterOptions`.
@@ -257,6 +263,9 @@ private final actor SwiftInfluxAPI: Sendable {
 		points.reserveCapacity(options.batchSize)
 		self.points = points
 		responsesQueue = DispatchQueue(label: "InfluxDB.\(options.org).\(options.bucket)", qos: .background)
+		if let outbox = options.outbox {
+			Task { await outbox.drain() }
+		}
 	}
 
 	func load(
@@ -364,6 +373,10 @@ private final actor SwiftInfluxAPI: Sendable {
 		if largerThanBatch {
 			self.points.reserveCapacity(options.batchSize)
 		}
+		if let outbox = options.outbox {
+			await store(points, in: outbox)
+			return
+		}
 		do {
 			while !points.isEmpty {
 				let batch = Array(points[0 ..< min(options.batchSize, points.count)])
@@ -397,6 +410,22 @@ private final actor SwiftInfluxAPI: Sendable {
 			default:
 				logger.error("InfluxDB error: `\(error)`")
 			}
+		}
+	}
+
+	private func store(_ points: [InfluxDBClient.Point], in outbox: DurableOutbox) async {
+		let precision = options.precision
+		var start = points.startIndex
+		while start < points.endIndex {
+			let end = min(start + options.batchSize, points.endIndex)
+			do {
+				if let batch = InfluxDBLineProtocol.encode(points[start ..< end], precision: precision) {
+					try await outbox.enqueue(batch)
+				}
+			} catch {
+				Logger(label: InfluxDBWriter.loggerLabel).error("InfluxDB outbox error: `\(error)`")
+			}
+			start = end
 		}
 	}
 }
