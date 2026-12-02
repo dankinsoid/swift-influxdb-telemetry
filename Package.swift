@@ -22,7 +22,7 @@ let package = Package(
 		.package(url: "https://github.com/apple/swift-atomics.git", from: "1.2.0"),
 		.package(url: "https://github.com/dankinsoid/swift-analytics.git", from: "1.2.0"),
 		.package(url: "https://github.com/apple/swift-distributed-tracing.git", from: "1.0.0"),
-		.package(path: "../swift-telemetry-outbox"),
+		.package(url: "https://github.com/dankinsoid/swift-telemetry-outbox.git", from: "1.0.0"),
 	],
 	targets: [
 		.target(

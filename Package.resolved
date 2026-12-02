@@ -80,6 +80,15 @@
         "revision" : "ce0141c8f123132dbd02fd45fea448018762df1b",
         "version" : "1.0.0"
       }
+    },
+    {
+      "identity" : "swift-telemetry-outbox",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/dankinsoid/swift-telemetry-outbox.git",
+      "state" : {
+        "revision" : "784609fcbe895048aea606921f6297ae5fffe201",
+        "version" : "1.0.0"
+      }
     }
   ],
   "version" : 2
