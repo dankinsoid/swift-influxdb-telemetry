@@ -95,6 +95,8 @@ public struct BucketWriterOptions: @unchecked Sendable {
 			),
 			org: org,
 			bucket: bucket,
+			batchSize: batchSize,
+			throttleInterval: throttleInterval,
 			errorPolicy: errorPolicy
 		)
 		self.precision = precision
