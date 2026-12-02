@@ -148,6 +148,7 @@ endpoint.update {
     $0.influxDBToken = newToken
 }
 await options.outbox?.retryNow() // on network regain, or use NetworkRegainTrigger
+await options.flush() // before the app is suspended: buffered points reach the disk
 ```
 
 ## Installation
