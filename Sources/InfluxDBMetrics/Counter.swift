@@ -15,7 +15,7 @@ final class Counter: InfluxMetric, CounterHandler {
 	}
 	
 	func increment(by amount: Int64) {
-		handler.modify(dimensions: dimensions) {
+		handler.modify(dimensions: dimensions, delta: Int(amount)) {
 			$0.wrappingIncrement(by: Int(amount), ordering: .relaxed)
 		}
 	}

@@ -32,6 +32,8 @@ public struct InfluxDBMetricsFactory: @unchecked Sendable {
 	private let dimensions: [(String, String)]
     private let identifyingPolicy: MetricIdentifyingPolicy
 	private let labelsAsTags: LabelsSet
+	/// Present when created with a `MetricsAggregation`; flush and shut it down from the owner's lifecycle.
+	public let aggregator: InfluxDBMetricsAggregator?
 
 	/// Create a new `InfluxDBMetricsFactory`.
 	/// - Parameters:
@@ -48,12 +50,21 @@ public struct InfluxDBMetricsFactory: @unchecked Sendable {
 		writer: InfluxDBPointsWriter,
 		dimensionsLabelsAsTags: LabelsSet = .all,
 		dimensions: [(String, String)] = [],
-		identifyingPolicy: MetricIdentifyingPolicy = .byLabelAndDimensions
+		identifyingPolicy: MetricIdentifyingPolicy = .byLabelAndDimensions,
+		aggregation: MetricsAggregation? = nil
 	) {
 		api = writer
 		self.dimensions = dimensions
 		self.identifyingPolicy = identifyingPolicy
 		self.labelsAsTags = dimensionsLabelsAsTags
+		aggregator = aggregation.map {
+			InfluxDBMetricsAggregator(
+				configuration: $0,
+				writer: writer,
+				labelsAsTags: dimensionsLabelsAsTags,
+				dimensions: dimensions
+			)
+		}
 	}
 	
 	/// Create a new `InfluxDBMetricsFactory`.
@@ -73,15 +84,19 @@ public struct InfluxDBMetricsFactory: @unchecked Sendable {
 		intervalType: IntervalType = .irregular,
 		dimensionsLabelsAsTags: LabelsSet = .all,
 		dimensions: [(String, String)] = [],
-        identifyingPolicy: MetricIdentifyingPolicy = .byLabelAndDimensions
+        identifyingPolicy: MetricIdentifyingPolicy = .byLabelAndDimensions,
+		aggregation: MetricsAggregation? = nil
 	) {
-		api = InfluxDBWriter(
-			options: options,
-			intervalType: intervalType
+		self.init(
+			writer: InfluxDBWriter(
+				options: options,
+				intervalType: intervalType
+			),
+			dimensionsLabelsAsTags: dimensionsLabelsAsTags,
+			dimensions: dimensions,
+			identifyingPolicy: identifyingPolicy,
+			aggregation: aggregation
 		)
-		self.dimensions = dimensions
-		self.identifyingPolicy = identifyingPolicy
-		self.labelsAsTags = dimensionsLabelsAsTags
 	}
 
 	/// Create a new `InfluxDBMetricsFactory`.
@@ -128,7 +143,8 @@ public struct InfluxDBMetricsFactory: @unchecked Sendable {
 		intervalType: IntervalType = .irregular,
 		dimensionsLabelsAsTags: LabelsSet = .all,
 		dimensions: [(String, String)] = [],
-		identifyingPolicy: MetricIdentifyingPolicy = .byLabelAndDimensions
+		identifyingPolicy: MetricIdentifyingPolicy = .byLabelAndDimensions,
+		aggregation: MetricsAggregation? = nil
 	) {
 		self.init(
 			options: BucketWriterOptions(
@@ -150,7 +166,8 @@ public struct InfluxDBMetricsFactory: @unchecked Sendable {
 			intervalType: intervalType,
 			dimensionsLabelsAsTags: dimensionsLabelsAsTags,
 			dimensions: dimensions,
-			identifyingPolicy: identifyingPolicy
+			identifyingPolicy: identifyingPolicy,
+			aggregation: aggregation
 		)
 	}
 }
@@ -226,7 +243,7 @@ private extension InfluxDBMetricsFactory {
 					.error("A metric named '\(label)' already exists.")
 			}
 			
-			let handler = H.Handler(id: handlerID, writer: api, labelsAsTags: labelsAsTags)
+			let handler = H.Handler(id: handlerID, writer: api, labelsAsTags: labelsAsTags, aggregator: aggregator)
 			store[handlerID] = handler
 			
 			return H.init(

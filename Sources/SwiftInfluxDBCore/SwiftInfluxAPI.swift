@@ -207,6 +207,13 @@ package struct InfluxDBWriter: InfluxDBPointsWriter {
 		}
 	}
 
+	package func write(points: [InfluxDBClient.Point]) {
+		guard !points.isEmpty else { return }
+		Task {
+			await api.add(points: points)
+		}
+	}
+
 	package func close(measurementID: UUID) {
 		Task {
 			if case let .regular(seconds) = intervalType {
@@ -276,6 +283,11 @@ private final actor SwiftInfluxAPI: Sendable {
 
 	func add(point: InfluxDBClient.Point) async {
 		points.append(point)
+		await writeIfNeeded()
+	}
+
+	func add(points: [InfluxDBClient.Point]) async {
+		self.points.append(contentsOf: points)
 		await writeIfNeeded()
 	}
 

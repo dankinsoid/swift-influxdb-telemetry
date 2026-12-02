@@ -15,7 +15,7 @@ final class FloatingCounter: InfluxMetric, FloatingPointCounterHandler {
     }
 
 	func increment(by amount: Double) {
-        handler.modify(dimensions: dimensions) {
+        handler.modify(dimensions: dimensions, delta: amount) {
 			// We busy loop here until we can update the atomic successfully.
 			// Using relaxed ordering here is sufficient, since the as-if rules guarantess that
 			// the following operations are executed in the order presented here. Every statement

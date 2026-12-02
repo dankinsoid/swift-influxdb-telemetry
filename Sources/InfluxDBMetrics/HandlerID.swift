@@ -22,6 +22,12 @@ struct HandlerID: Hashable, Sendable {
 	}
 }
 
+extension HandlerID {
+
+	/// Types whose value is a running total rather than a sample.
+	static let accumulatingTypes: Set<String> = ["counter", "floating_counter"]
+}
+
 struct HandlerIDNoTags: Hashable {
     
     var label: String

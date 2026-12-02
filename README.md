@@ -32,6 +32,25 @@ MetricsSystem.bootstrap(
 )
 ```
 
+### Pre-write Aggregation
+
+Opt-in per label: observations collapse into one point per label + type + dimensions until `flush()`.
+
+```swift
+let factory = InfluxDBMetricsFactory(
+    writer: writer,
+    aggregation: MetricsAggregation(
+        labels: ["search_duration"],
+        maxKeys: 5000, // reaching it flushes everything at once
+        excludedDimensions: ["traceID"]
+    )
+)
+// Call once per window, e.g. every 60 seconds, and `shutdown()` before the writer stops.
+factory.aggregator?.flush()
+```
+
+Samples are written as `value` (mean), `min`, `max`, `count`; counters as `value` (running total), `sum`, `count`. `value`, `min`, `max` and `sum` keep the metric's field type, `count` is an integer. The point timestamp is the key's last observation.
+
 ### Setting Up Log Handler
 
 ```swift

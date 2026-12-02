@@ -54,6 +54,12 @@ let package = Package(
 				.target(name: "SwiftInfluxDBCore"),
 			]
 		),
+		.testTarget(
+			name: "InfluxDBMetricsTests",
+			dependencies: [
+				.target(name: "InfluxDBMetrics"),
+			]
+		),
 		.target(
 			name: "SwiftInfluxDBCore",
 			dependencies: [
