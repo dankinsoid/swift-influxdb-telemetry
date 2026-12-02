@@ -8,6 +8,12 @@ import Logging
 
 public struct BucketWriterOptions: @unchecked Sendable {
 
+	/// Writes buffered points now and, with an outbox, waits until it stops delivering.
+	/// Call it before the app is suspended: the throttle timer does not fire in a suspended app.
+	public func flush() async {
+		await SwiftInfluxAPI.existing(for: self)?.flush()
+	}
+
 	public let client: InfluxDBClient
 	public var bucket: String
 	public var org: String
@@ -247,9 +253,13 @@ private final actor SwiftInfluxAPI: Sendable {
 	private var writeTask: Task<Void, Error>?
 	private var timers: [TimeInterval: (Task<Void, Error>, [UUID: (Date) -> InfluxDBClient.Point])] = [:]
 
+	static func existing(for options: BucketWriterOptions) -> SwiftInfluxAPI? {
+		cache.withLockedValue { $0[BatcherID(options: options)] }
+	}
+
 	static func make(options: BucketWriterOptions) -> SwiftInfluxAPI {
 		cache.withLockedValue { cache in
-			let key = BatcherID(url: options.client.url, bucket: options.bucket, org: options.org)
+			let key = BatcherID(options: options)
 			if let api = cache[key] {
 				return api
 			}
@@ -354,6 +364,11 @@ private final actor SwiftInfluxAPI: Sendable {
 		}
 	}
 
+	func flush() async {
+		await writeIfNeeded(force: true)
+		await options.outbox?.flush()
+	}
+
 	func writeIfNeeded(force: Bool = false) async {
 		guard !points.isEmpty else { return }
 		if points.count >= options.batchSize || force {
@@ -455,4 +470,10 @@ private struct BatcherID: Hashable {
 	let url: String
 	var bucket: String
 	var org: String
+
+	init(options: BucketWriterOptions) {
+		url = options.client.url
+		bucket = options.bucket
+		org = options.org
+	}
 }

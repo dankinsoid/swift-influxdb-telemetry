@@ -13,13 +13,17 @@ struct DurableWriterTests {
 		.appendingPathComponent(UUID().uuidString)
 
 	/// `SwiftInfluxAPI` caches one writer per URL + org + bucket for the process lifetime, so every test needs its own bucket.
-	func makeWriter(transport: RecordingTransport, bucket: String = UUID().uuidString) throws -> InfluxDBWriter {
+	func makeWriter(transport: RecordingTransport, bucket: String = UUID().uuidString, throttleInterval: UInt16 = 0) throws -> InfluxDBWriter {
+		try InfluxDBWriter(options: makeOptions(transport: transport, bucket: bucket, throttleInterval: throttleInterval))
+	}
+
+	func makeOptions(transport: RecordingTransport, bucket: String = UUID().uuidString, throttleInterval: UInt16 = 0) throws -> BucketWriterOptions {
 		var options = BucketWriterOptions(
 			client: InfluxDBClient(url: "https://influx.example", token: "unused", options: .init(precision: .s)),
 			org: "org",
 			bucket: bucket,
 			batchSize: 2,
-			throttleInterval: 0
+			throttleInterval: throttleInterval
 		)
 		options.precision = .s
 		options.outbox = try DurableOutbox(
@@ -27,7 +31,7 @@ struct DurableWriterTests {
 			transport: transport,
 			sleep: { _ in try await Task.sleep(nanoseconds: 60 * 1_000_000_000) }
 		)
-		return InfluxDBWriter(options: options)
+		return options
 	}
 
 	static func point(_ value: Int, at seconds: Int = 1_700_000_000) -> InfluxDBClient.Point {
@@ -50,6 +54,18 @@ struct DurableWriterTests {
 			"events,event_name=Tap value=3i 1700000000",
 		])
 		#expect(await eventually { files(in: directory).isEmpty })
+	}
+
+	@Test func flushStoresBufferedPointsBeforeTheThrottleFires() async throws {
+		let transport = RecordingTransport()
+		let options = try makeOptions(transport: transport, throttleInterval: 3600)
+		let writer = InfluxDBWriter(options: options)
+		writer.write(points: [Self.point(1)])
+		try await Task.sleep(nanoseconds: 50_000_000)
+		#expect(transport.delivered.isEmpty)
+
+		await options.flush()
+		#expect(transport.delivered == ["events,event_name=Tap value=1i 1700000000"])
 	}
 
 	// MARK: - Offline
