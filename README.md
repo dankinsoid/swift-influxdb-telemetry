@@ -127,6 +127,29 @@ withSpan("operation") { span in
 }
 ```
 
+### Durable Delivery
+
+Opt-in: batches are stored on disk and survive offline periods and app kills. A batch is deleted on 2xx, retried with backoff on network errors, 408, 429 and 5xx, and dropped on other 4xx. The oldest batches are evicted past `maxBytes`.
+
+```swift
+// URL and token can change at runtime, e.g. from remote config; batches already on disk follow.
+let endpoint = TelemetryEndpoint.influxDB(url: URL(string: "https://example.com/telemetry")!, token: "your-token")
+// Once per bucket: every handler writing to it shares these options.
+let options = try BucketWriterOptions.durable(
+    endpoint: endpoint,
+    org: "your-org-name",
+    bucket: "your-bucket-name",
+    outboxDirectory: applicationSupport.appendingPathComponent("influxdb-outbox")
+)
+AnalyticsSystem.bootstrap(InfluxDBAnalyticsHandler(options: options))
+
+endpoint.update {
+    $0.url = newURL
+    $0.influxDBToken = newToken
+}
+await options.outbox?.retryNow() // on network regain, or use NetworkRegainTrigger
+```
+
 ## Installation
 
 1. [Swift Package Manager](https://github.com/apple/swift-package-manager)
